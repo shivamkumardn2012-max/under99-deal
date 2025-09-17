@@ -1,0 +1,177 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Under99 Rupees Deal — Quick Link</title>
+<style>
+  :root{--bg:#0b1020;--card:#fff;--accent1:#ff6b6b;--accent2:#5f6cff}
+  body{margin:0;font-family:Inter,Segoe UI,Arial;background:linear-gradient(180deg,#0b1020 0%, #0f1724 100%);color:#111;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{background:var(--card);border-radius:18px;padding:28px;max-width:760px;width:100%;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+  h1{margin:0 0 12px;font-size:20px}
+  p.lead{margin:0 0 18px;color:#333}
+  .row{display:flex;gap:18px;flex-wrap:wrap}
+  .left{flex:1 1 280px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .qr-img{max-width:320px;width:100%;border-radius:12px;border:6px solid #fff;box-shadow:0 6px 20px rgba(0,0,0,0.12)}
+  .right{flex:1 1 300px}
+  a.btn{display:inline-block;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:600;margin-bottom:8px}
+  .tg{background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#fff}
+  .copy{background:#f1f5f9;color:#0b1020;border:1px solid #e2e8f0}
+  small{color:#555;display:block;margin-top:8px}
+  .scanner{margin-top:12px}
+  video{width:100%;border-radius:8px;max-height:320px;background:#000}
+  input[type=file]{display:block;margin-top:10px}
+  footer{margin-top:18px;font-size:13px;color:#444}
+  .note{background:#fff3cd;padding:10px;border-radius:8px;border:1px solid #ffeeba;color:#66512c;margin-top:12px}
+</style>
+</head>
+<body>
+  <div class="card" id="app">
+    <h1>Under99 Rupees Deal — Quick Link & QR</h1>
+    <p class="lead">This simple site links to the Telegram channel and also includes a QR image and a small in-browser scanner (uses Barcode Detector API if available).</p>
+    <div class="row">
+      <div class="left">
+        <img src="qr_scanner_image.jpg" alt="QR code" class="qr-img" />
+        <a class="btn tg" href="https://t.me/Under99RupeesDeal" target="_blank" rel="noopener">Open Telegram Channel</a>
+        <a class="btn copy" id="copyLinkBtn">Copy t.me Link</a>
+        <small>@Under99RupeesDeal</small>
+      </div>
+      <div class="right">
+        <h2>In-browser QR Scanner</h2>
+        <p>Try the live camera scan (best on mobile). If your browser doesn't support camera QR scanning, use the "Upload image" option to scan the QR image.</p>
+        <div class="scanner">
+          <div id="cameraArea">
+            <video id="video" autoplay muted playsinline></video>
+          </div>
+          <div style="margin-top:8px;">
+            <button id="startBtn">Start Camera Scan</button>
+            <button id="stopBtn">Stop Camera</button>
+            <input type="file" id="fileInput" accept="image/*" />
+          </div>
+          <div id="result" style="margin-top:12px;font-weight:600;color:#0b1020;"></div>
+          <div id="note" class="note" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Quick publish options: GitHub Pages, Netlify Drop, or Vercel. See instructions below the site files.
+    </footer>
+  </div>
+
+<script>
+const tgLink = "https://t.me/Under99RupeesDeal";
+document.getElementById('copyLinkBtn').addEventListener('click', async ()=> {
+  try{
+    await navigator.clipboard.writeText(tgLink);
+    alert('Telegram link copied to clipboard!');
+  }catch(e){
+    prompt('Copy this link:', tgLink);
+  }
+});
+
+// Camera / scanner logic
+const video = document.getElementById('video');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const fileInput = document.getElementById('fileInput');
+const resultDiv = document.getElementById('result');
+const noteDiv = document.getElementById('note');
+let stream = null;
+let detector = null;
+let scanning = false;
+
+async function startCamera(){
+  resultDiv.textContent = '';
+  noteDiv.style.display = 'none';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    noteDiv.style.display = 'block';
+    noteDiv.textContent = 'Camera access not available in this browser.';
+    return;
+  }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = stream;
+    scanning = true;
+    // Try using BarcodeDetector if available
+    if (window.BarcodeDetector){
+      const formats = await BarcodeDetector.getSupportedFormats().catch(()=>[]);
+      detector = new BarcodeDetector({formats: formats.length?formats:['qr_code']});
+      scanLoopBarcodeDetector();
+    } else {
+      // Fallback: capture frames and use canvas + ZXing/jsQR if included (not included here).
+      noteDiv.style.display = 'block';
+      noteDiv.textContent = 'BarcodeDetector API not available. Upload an image to scan instead.';
+    }
+  }catch(err){
+    noteDiv.style.display = 'block';
+    noteDiv.textContent = 'Camera permission denied or not available: ' + err.message;
+  }
+}
+
+async function scanLoopBarcodeDetector(){
+  if (!scanning) return;
+  try{
+    const barcodes = await detector.detect(video);
+    if (barcodes && barcodes.length){
+      const raw = barcodes[0].rawValue || barcodes[0].rawData || JSON.stringify(barcodes[0]);
+      resultDiv.innerHTML = 'Scanned: <a href="'+raw+'" target="_blank">'+raw+'</a>';
+      // Stop after success
+      stopCamera();
+      return;
+    }
+  }catch(err){
+    console.log('detector error', err);
+  }
+  requestAnimationFrame(scanLoopBarcodeDetector);
+}
+
+function stopCamera(){
+  scanning = false;
+  if (stream){
+    let tracks = stream.getTracks();
+    tracks.forEach(t=>t.stop());
+    stream = null;
+    video.srcObject = null;
+  }
+}
+
+startBtn.addEventListener('click', ()=>startCamera());
+stopBtn.addEventListener('click', ()=>stopCamera());
+
+fileInput.addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if (!file) return;
+  resultDiv.textContent = 'Scanning image...';
+  // Use an offscreen canvas and BarcodeDetector if available
+  const img = new Image();
+  img.onload = async ()=>{
+    try{
+      if (window.BarcodeDetector){
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img,0,0);
+        const barcodes = await detector.detect(canvas);
+        if (barcodes && barcodes.length){
+          const raw = barcodes[0].rawValue || barcodes[0].rawData || JSON.stringify(barcodes[0]);
+          resultDiv.innerHTML = 'Scanned: <a href="'+raw+'" target="_blank">'+raw+'</a>';
+          return;
+        } else {
+          resultDiv.textContent = 'No QR/barcode found in image.';
+        }
+      } else {
+        resultDiv.textContent = 'Browser does not support BarcodeDetector. If you see the QR on this page, you can open the Telegram link directly.';
+      }
+    }catch(err){
+      resultDiv.textContent = 'Scan failed: ' + err.message;
+    }
+  };
+  img.onerror = ()=> resultDiv.textContent = 'Could not load image.';
+  img.src = URL.createObjectURL(file);
+});
+</script>
+</body>
+</html>
